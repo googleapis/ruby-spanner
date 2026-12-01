@@ -1,5 +1,11 @@
 # Release History
 
+### 2.37.2 (2026-12-01)
+
+#### Bug Fixes
+
+* remove unused mutex_m require ([#276](https://github.com/googleapis/ruby-spanner/issues/276)) 
+
 ### 2.37.1 (2026-11-02)
 
 #### Documentation
