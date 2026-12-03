@@ -16,7 +16,7 @@ require "google/cloud/spanner/admin/instance"
 require "spanner_helper"
 
 describe "Spanner Instances Client", :spanner do
-  let(:instance_id) { "#{$spanner_instance_id}-crud" }
+  let(:instance_id) { $spanner_crud_instance_id }
   let(:client) { Google::Cloud::Spanner::Admin::Instance.instance_admin project_id: spanner.project }
   let(:project_path) { client.project_path project: spanner.project }
   let(:instance_path) { client.instance_path project: spanner.project, instance: instance_id }

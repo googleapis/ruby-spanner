@@ -33,6 +33,7 @@ end
 
 require "google/cloud/spanner"
 require "google/cloud/spanner/admin/database"
+require "google/cloud/spanner/admin/instance"
 
 require "data/fixtures"
 
@@ -134,6 +135,9 @@ end
 # Create buckets to be shared with all the tests
 require "date"
 $spanner_instance_id = "ruby-spanner-tests"
+$spanner_crud_instance_prefix = "#{$spanner_instance_id}-crud-"
+# Instance ID and display_name are limited to 30 characters.
+$spanner_crud_instance_id = "#{$spanner_crud_instance_prefix}#{SecureRandom.hex 3}"
 # $spanner_database_id is already 22 characters, can only add 7 additional characters
 $spanner_database_id = "gcruby-#{Date.today.strftime '%y%m%d'}-#{SecureRandom.hex 4}"
 $spanner_pg_database_id = "gcruby-pg-#{Date.today.strftime '%y%m%d'}-#{SecureRandom.hex 4}"
@@ -194,8 +198,27 @@ def clean_up_spanner_objects
   # Delete test restored database.
   restored_db = instance.database "restore-#{$spanner_database_id}"
   restored_db&.drop
+
+  clean_up_stale_crud_instances
 rescue StandardError => e
   puts "Error while cleaning up instances and databases after spanner tests.\n\n#{e}"
+end
+
+# Each run uses its own CRUD instance ID, so delete instances leaked by
+# earlier runs that were killed before their own cleanup ran.
+def clean_up_stale_crud_instances max_age_seconds: 2 * 60 * 60
+  admin = Google::Cloud::Spanner::Admin::Instance.instance_admin project_id: $spanner.project_id
+  cutoff = Time.now - max_age_seconds
+  admin.list_instances(parent: admin.project_path(project: $spanner.project_id)).each do |instance|
+    next unless instance.name.split("/").last&.start_with? $spanner_crud_instance_prefix
+    # Skip instances without a populated create_time (e.g. emulator or zero timestamp).
+    next unless instance.create_time&.seconds&.positive? && Time.at(instance.create_time.seconds) < cutoff
+
+    puts "Cleaning up stale test instance #{instance.name}."
+    admin.delete_instance name: instance.name
+  end
+rescue StandardError => e
+  puts "Error while cleaning up stale test instances.\n\n#{e}"
 end
 
 Minitest.after_run do
