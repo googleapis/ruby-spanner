@@ -769,12 +769,10 @@ module Google
         # @private
         # @return [void]
         def update_precommit_token! new_precommit_token
-          if !new_precommit_token.nil? && (
-              @precommit_token.nil? ||
-              new_precommit_token.seq_num > @precommit_token.seq_num
-            )
-            @precommit_token = new_precommit_token
-          end
+          return if new_precommit_token.nil?
+          return unless @precommit_token.nil? || new_precommit_token.seq_num > @precommit_token.seq_num
+
+          @precommit_token = new_precommit_token
         end
 
         ##
