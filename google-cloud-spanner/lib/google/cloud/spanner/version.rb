@@ -16,7 +16,7 @@
 module Google
   module Cloud
     module Spanner
-      VERSION = "2.37.2".freeze
+      VERSION = "2.37.3".freeze
     end
   end
 end

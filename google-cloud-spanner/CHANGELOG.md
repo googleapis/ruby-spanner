@@ -1,5 +1,11 @@
 # Release History
 
+### 2.37.3 (2026-12-07)
+
+#### Bug Fixes
+
+* update dependency bigdecimal to v4 ([#293](https://github.com/googleapis/ruby-spanner/issues/293)) 
+
 ### 2.37.2 (2026-12-01)
 
 #### Bug Fixes
