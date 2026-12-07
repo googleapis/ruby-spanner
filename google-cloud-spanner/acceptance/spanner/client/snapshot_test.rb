@@ -22,7 +22,7 @@ describe "Spanner Client", :snapshot, :spanner do
     [:account_id, :username, :friends, :active, :reputation, :avatar]
   end
   let :fields_hash do
-    { account_id: :INT64, username: :STRING,  friends: [:INT64], active: :BOOL, reputation: :FLOAT64, avatar: :BYTES }
+    { account_id: :INT64, username: :STRING, friends: [:INT64], active: :BOOL, reputation: :FLOAT64, avatar: :BYTES }
   end
   let :select_dql do
     { gsql: "SELECT account_id, username FROM accounts WHERE account_id = @id",
