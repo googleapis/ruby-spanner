@@ -1,5 +1,11 @@
 # Release History
 
+### 2.37.4 (2026-12-08)
+
+#### Bug Fixes
+
+* update dependency google-cloud-spanner-admin-instance-v1 to v2 
+
 ### 2.37.3 (2026-12-07)
 
 #### Bug Fixes
