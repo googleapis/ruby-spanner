@@ -15,6 +15,7 @@
 
 require "google/cloud/spanner/errors"
 require "google/cloud/spanner/convert"
+require "google/cloud/spanner/identifiers"
 require "google/cloud/spanner/results"
 require "google/cloud/spanner/commit"
 require "google/cloud/spanner/batch_update_results"
@@ -1156,6 +1157,9 @@ module Google
         # @return [Hash, Array] The types of the returned data. The default is a
         #   Hash. Is a nested Array of Arrays when `pairs` is specified.
         #
+        # @raise [ArgumentError] If `table` is not a valid table name or
+        #   dot-separated table path.
+        #
         # @example
         #   require "google/cloud/spanner"
         #
@@ -1170,7 +1174,8 @@ module Google
         #   end
         #
         def fields_for table
-          execute_query("SELECT * FROM #{table} WHERE 1 = 0").fields
+          table_name = Identifiers.validate_table_name table
+          execute_query("SELECT * FROM #{table_name} WHERE 1 = 0").fields
         end
 
         ##
