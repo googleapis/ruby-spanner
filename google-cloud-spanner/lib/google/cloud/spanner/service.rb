@@ -43,6 +43,11 @@ module Google
         RST_STREAM_INTERNAL_ERROR = "Received RST_STREAM".freeze
         EOS_INTERNAL_ERROR = "Received unexpected EOS on DATA frame from server".freeze
 
+        # Matches the database ID format documented in Instance#create_database,
+        # Project#create_database, and CreateDatabaseRequest.create_statement:
+        # 2 to 30 characters matching [a-z][a-z0-9_-]*[a-z0-9].
+        DATABASE_ID_PATTERN = /\A[a-z][a-z0-9_-]{0,28}[a-z0-9]\z/
+
         # Creates a new `Spanner::Service` instance.
         # @param project [::String] The project id to use
         # @param credentials [::Symbol, ::Google::Auth::Credentials] Credentials
@@ -270,6 +275,12 @@ module Google
 
         def create_database instance_id, database_id, statements: [],
                             call_options: nil, encryption_config: nil
+          database_id = database_id.to_s
+          unless DATABASE_ID_PATTERN.match? database_id
+            raise ArgumentError,
+                  "database_id must be 2 to 30 characters matching [a-z][a-z0-9_-]*[a-z0-9]."
+          end
+
           opts = default_options call_options: call_options
           request = {
             parent: instance_path(instance_id),
