@@ -13,6 +13,8 @@
 # limitations under the License.
 
 require "helper"
+require "google/cloud/spanner/admin/database"
+require "google/cloud/spanner/admin/instance"
 
 describe Google::Cloud do
   describe "#spanner" do
@@ -731,12 +733,13 @@ describe Google::Cloud do
       # Reset class-level state for isolation
       Google::Cloud::Spanner::RequestIdInterceptor.instance_variable_set :@process_id, nil
 
-      # Create a robust mock credential that satisfies chan_creds
-      mock_creds = OpenStruct.new(
-        client: OpenStruct.new(updater_proc: ->(m) { m }),
+      signet_client = Signet::OAuth2::Client.new universe_domain: "googleapis.com"
+      signet_client.define_singleton_method(:updater_proc) { ->(m) { m } }
+      mock_creds = Google::Cloud::Spanner::Credentials.new(
+        signet_client,
+        project_id: "test-project",
         quota_project_id: "test-project"
       )
-      def mock_creds.is_a? target; target == Google::Auth::Credentials; end
 
       # This recorder will capture the metadata at the end of the interceptor chain
       captured_metadata = nil
@@ -1042,6 +1045,142 @@ describe Google::Cloud do
               _(spanner.project).must_equal "project-id"
               _(spanner.query_options).must_equal query_options
             end
+          end
+        end
+      end
+    end
+  end
+
+  describe "Spanner.new universe_domain parity" do
+    include SpannerUniverseDomainTestHelpers
+
+    before do
+      reset_spanner_configs!
+    end
+
+    after do
+      reset_spanner_configs!
+    end
+
+    it "rejects mismatched TPC credentials on service, databases, and instances with zero channels" do
+      tpc_creds = build_sa_creds SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+
+      recorded = ENV.stub :[], nil do
+        capture_grpc_channels do
+          spanner = Google::Cloud::Spanner.new project_id: "project-id", credentials: tpc_creds
+          [:service, :databases, :instances].each do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              spanner.service.public_send client_method
+            end
+          end
+        end
+      end
+
+      _(recorded).must_be :empty?
+    end
+
+    it "rejects GDU ADC when GOOGLE_CLOUD_UNIVERSE_DOMAIN is set with zero channels" do
+      gdu_creds = build_sa_creds "googleapis.com"
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? SpannerUniverseDomainTestHelpers::TPC_DOMAIN : nil }
+
+      recorded = ENV.stub :[], env_stub do
+        Google::Cloud::Spanner::Credentials.stub :default, gdu_creds do
+          capture_grpc_channels do
+            spanner = Google::Cloud::Spanner.new project_id: "project-id"
+            [:service, :databases, :instances].each do |client_method|
+              assert_raises Gapic::UniverseDomainMismatch do
+                spanner.service.public_send client_method
+              end
+            end
+          end
+        end
+      end
+
+      _(recorded).must_be :empty?
+    end
+
+    it "rejects GDU credentials when Spanner.configure.universe_domain is TPC with zero channels" do
+      gdu_creds = build_sa_creds "googleapis.com"
+
+      recorded = ENV.stub :[], nil do
+        Google::Cloud::Spanner.configure do |config|
+          config.universe_domain = SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+        end
+
+        capture_grpc_channels do
+          spanner = Google::Cloud::Spanner.new project_id: "project-id", credentials: gdu_creds
+          [:service, :databases, :instances].each do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              spanner.service.public_send client_method
+            end
+          end
+        end
+      end
+
+      _(recorded).must_be :empty?
+    end
+
+    it "rejects a bare Signet::OAuth2::Client without universe_domain set and creates zero channels" do
+      bare_signet = Signet::OAuth2::Client.new
+
+      recorded = ENV.stub :[], nil do
+        Google::Auth::CredentialsLoader.stub :load_gcloud_project_id, nil do
+          capture_grpc_channels do
+            spanner = Google::Cloud::Spanner.new project_id: "project-id", credentials: bare_signet
+            [:service, :databases, :instances].each do |client_method|
+              assert_raises Gapic::UniverseDomainMismatch do
+                spanner.service.public_send client_method
+              end
+            end
+          end
+        end
+      end
+
+      _(recorded).must_be :empty?
+    end
+
+    it "allows matching TPC credentials across service, databases, and instances" do
+      tpc_domain = SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+      tpc_creds = build_sa_creds tpc_domain
+
+      ENV.stub :[], nil do
+        capture_grpc_channels do |recorded|
+          spanner = Google::Cloud::Spanner.new(
+            project_id: "project-id",
+            credentials: tpc_creds,
+            universe_domain: tpc_domain
+          )
+
+          { service: 1, databases: 2, instances: 2 }.each do |client_method, expected_count|
+            recorded.clear
+            client = spanner.service.public_send client_method
+            _(client.universe_domain).must_equal tpc_domain
+            assert_grpc_channels recorded,
+                                 count: expected_count,
+                                 host: "spanner.#{tpc_domain}",
+                                 check_user_agent: client_method == :service
+          end
+        end
+      end
+    end
+
+    it "allows emulator mode even when GOOGLE_CLOUD_UNIVERSE_DOMAIN is set" do
+      emulator_host = "localhost:4567"
+      env_stub = lambda do |name|
+        case name
+        when "SPANNER_EMULATOR_HOST" then emulator_host
+        when "GOOGLE_CLOUD_UNIVERSE_DOMAIN" then SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+        end
+      end
+
+      ENV.stub :[], env_stub do
+        capture_grpc_channels do |recorded|
+          spanner = Google::Cloud::Spanner.new project_id: "project-id"
+
+          { service: 1, databases: 2, instances: 2 }.each do |client_method, expected_count|
+            recorded.clear
+            spanner.service.public_send client_method
+            assert_grpc_channels recorded, count: expected_count, host: emulator_host, insecure: true
           end
         end
       end
