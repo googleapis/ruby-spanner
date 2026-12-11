@@ -293,6 +293,23 @@ describe Google::Cloud::Spanner::Service, :mock_spanner  do
       end
     end
 
+    it "succeeds for matching credentials with ENV GOOGLE_CLOUD_UNIVERSE_DOMAIN" do
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? custom_domain : nil }
+
+      ENV.stub :[], env_stub do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new "test_project", custom_creds
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            client = service.public_send client_method
+            assert_equal custom_domain, client.universe_domain
+            assert_grpc_channels recorded, count: expected_count, host: "spanner.#{custom_domain}"
+          end
+        end
+      end
+    end
+
     it "succeeds for matching custom universe credentials with custom host override" do
       custom_creds = build_sa_creds custom_domain, project_id: "test_project"
       custom_host = "custom.#{custom_domain}:443"

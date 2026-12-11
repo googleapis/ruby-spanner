@@ -158,6 +158,35 @@ class Google::Cloud::Spanner::AdminInstanceClientConstructionMinitest < Minitest
     assert_grpc_channels recorded, count: 2, host: "spanner.#{CUSTOM_UNIVERSE_DOMAIN}"
   end
 
+  def test_matching_credentials_with_env_universe_domain
+    custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
+    env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? CUSTOM_UNIVERSE_DOMAIN : nil }
+
+    recorded = ENV.stub :[], env_stub do
+      capture_grpc_channels do
+        client = Google::Cloud::Spanner::Admin::Instance.instance_admin project_id: "1234", credentials: custom_creds
+        assert_equal CUSTOM_UNIVERSE_DOMAIN, client.universe_domain
+      end
+    end
+
+    assert_grpc_channels recorded, count: 2, host: "spanner.#{CUSTOM_UNIVERSE_DOMAIN}"
+  end
+
+  def test_mismatched_credentials_do_not_mutate_global_quota_project
+    custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234", quota_project_id: "other-quota-project"
+
+    recorded = ENV.stub :[], nil do
+      capture_grpc_channels do
+        assert_raises Gapic::UniverseDomainMismatch do
+          Google::Cloud::Spanner::Admin::Instance.instance_admin project_id: "1234", credentials: custom_creds
+        end
+      end
+    end
+
+    assert_empty recorded
+    assert_nil Google::Cloud::Spanner::Admin::Instance.configure.quota_project
+  end
+
   def test_matching_custom_universe_credentials_custom_endpoint
     custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
     custom_endpoint = "custom.#{CUSTOM_UNIVERSE_DOMAIN}:443"

@@ -329,20 +329,20 @@ module SpannerUniverseDomainTestHelpers
     end
   end
 
-  def build_sa_creds universe_domain, project_id: "project-id"
-    Google::Cloud::Spanner::Credentials.new(
-      {
-        "type" => "service_account",
-        "project_id" => project_id,
-        "private_key_id" => "key-id",
-        "private_key" => SpannerUniverseDomainTestHelpers.ephemeral_rsa_pem,
-        "client_email" => "sa@#{project_id}.iam.gserviceaccount.com",
-        "client_id" => "123456789",
-        "auth_uri" => "https://accounts.google.com/o/oauth2/auth",
-        "token_uri" => "https://oauth2.googleapis.com/token",
-        "universe_domain" => universe_domain
-      }
-    )
+  def build_sa_creds universe_domain, project_id: "project-id", quota_project_id: nil
+    key_hash = {
+      "type" => "service_account",
+      "project_id" => project_id,
+      "private_key_id" => "key-id",
+      "private_key" => SpannerUniverseDomainTestHelpers.ephemeral_rsa_pem,
+      "client_email" => "sa@#{project_id}.iam.gserviceaccount.com",
+      "client_id" => "123456789",
+      "auth_uri" => "https://accounts.google.com/o/oauth2/auth",
+      "token_uri" => "https://oauth2.googleapis.com/token",
+      "universe_domain" => universe_domain
+    }
+    key_hash["quota_project_id"] = quota_project_id if quota_project_id
+    Google::Cloud::Spanner::Credentials.new key_hash
   end
 
   def build_gce_creds project_id: "project-id"
@@ -383,6 +383,8 @@ module SpannerUniverseDomainTestHelpers
       yield recorded
     end
     recorded
+  ensure
+    dummy_channel&.close
   end
 
   def assert_grpc_channels recorded, count:, host:, insecure: false, check_user_agent: false

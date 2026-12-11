@@ -1164,6 +1164,25 @@ describe Google::Cloud do
       end
     end
 
+    it "allows matching credentials with ENV GOOGLE_CLOUD_UNIVERSE_DOMAIN across service, databases, and instances" do
+      custom_domain = SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN
+      custom_creds = build_sa_creds custom_domain
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? custom_domain : nil }
+
+      ENV.stub :[], env_stub do
+        capture_grpc_channels do |recorded|
+          spanner = Google::Cloud::Spanner.new project_id: "project-id", credentials: custom_creds
+
+          { service: 1, databases: 2, instances: 2 }.each do |client_method, expected_count|
+            recorded.clear
+            client = spanner.service.public_send client_method
+            _(client.universe_domain).must_equal custom_domain
+            assert_grpc_channels recorded, count: expected_count, host: "spanner.#{custom_domain}"
+          end
+        end
+      end
+    end
+
     it "allows emulator mode even when GOOGLE_CLOUD_UNIVERSE_DOMAIN is set" do
       emulator_host = "localhost:4567"
       env_stub = lambda do |name|
