@@ -308,7 +308,7 @@ class MockPagedEnumerable
 end
 
 module SpannerUniverseDomainTestHelpers
-  TPC_DOMAIN = "apis-tpclp.goog".freeze
+  CUSTOM_UNIVERSE_DOMAIN = "myuniverse.example".freeze
 
   def self.ephemeral_rsa_pem
     @ephemeral_rsa_pem ||= begin

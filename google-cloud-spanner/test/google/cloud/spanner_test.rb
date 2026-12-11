@@ -1062,12 +1062,12 @@ describe Google::Cloud do
       reset_spanner_configs!
     end
 
-    it "rejects mismatched TPC credentials on service, databases, and instances with zero channels" do
-      tpc_creds = build_sa_creds SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+    it "rejects mismatched custom universe credentials on service, databases, and instances with zero channels" do
+      custom_creds = build_sa_creds SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN
 
       recorded = ENV.stub :[], nil do
         capture_grpc_channels do
-          spanner = Google::Cloud::Spanner.new project_id: "project-id", credentials: tpc_creds
+          spanner = Google::Cloud::Spanner.new project_id: "project-id", credentials: custom_creds
           [:service, :databases, :instances].each do |client_method|
             assert_raises Gapic::UniverseDomainMismatch do
               spanner.service.public_send client_method
@@ -1081,7 +1081,7 @@ describe Google::Cloud do
 
     it "rejects GDU ADC when GOOGLE_CLOUD_UNIVERSE_DOMAIN is set with zero channels" do
       gdu_creds = build_sa_creds "googleapis.com"
-      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? SpannerUniverseDomainTestHelpers::TPC_DOMAIN : nil }
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN : nil }
 
       recorded = ENV.stub :[], env_stub do
         Google::Cloud::Spanner::Credentials.stub :default, gdu_creds do
@@ -1099,12 +1099,12 @@ describe Google::Cloud do
       _(recorded).must_be :empty?
     end
 
-    it "rejects GDU credentials when Spanner.configure.universe_domain is TPC with zero channels" do
+    it "rejects GDU credentials when Spanner.configure.universe_domain is a custom universe with zero channels" do
       gdu_creds = build_sa_creds "googleapis.com"
 
       recorded = ENV.stub :[], nil do
         Google::Cloud::Spanner.configure do |config|
-          config.universe_domain = SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+          config.universe_domain = SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN
         end
 
         capture_grpc_channels do
@@ -1139,25 +1139,25 @@ describe Google::Cloud do
       _(recorded).must_be :empty?
     end
 
-    it "allows matching TPC credentials across service, databases, and instances" do
-      tpc_domain = SpannerUniverseDomainTestHelpers::TPC_DOMAIN
-      tpc_creds = build_sa_creds tpc_domain
+    it "allows matching custom universe credentials across service, databases, and instances" do
+      custom_domain = SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN
+      custom_creds = build_sa_creds custom_domain
 
       ENV.stub :[], nil do
         capture_grpc_channels do |recorded|
           spanner = Google::Cloud::Spanner.new(
             project_id: "project-id",
-            credentials: tpc_creds,
-            universe_domain: tpc_domain
+            credentials: custom_creds,
+            universe_domain: custom_domain
           )
 
           { service: 1, databases: 2, instances: 2 }.each do |client_method, expected_count|
             recorded.clear
             client = spanner.service.public_send client_method
-            _(client.universe_domain).must_equal tpc_domain
+            _(client.universe_domain).must_equal custom_domain
             assert_grpc_channels recorded,
                                  count: expected_count,
-                                 host: "spanner.#{tpc_domain}",
+                                 host: "spanner.#{custom_domain}",
                                  check_user_agent: client_method == :service
           end
         end
@@ -1169,7 +1169,7 @@ describe Google::Cloud do
       env_stub = lambda do |name|
         case name
         when "SPANNER_EMULATOR_HOST" then emulator_host
-        when "GOOGLE_CLOUD_UNIVERSE_DOMAIN" then SpannerUniverseDomainTestHelpers::TPC_DOMAIN
+        when "GOOGLE_CLOUD_UNIVERSE_DOMAIN" then SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN
         end
       end
 

@@ -45,13 +45,13 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
     assert_grpc_channels recorded, count: 2, host: emulator_host, insecure: true, check_user_agent: true
   end
 
-  def test_mismatched_tpc_credentials_with_default_gdu
-    tpc_creds = build_sa_creds TPC_DOMAIN, project_id: "1234"
+  def test_mismatched_custom_universe_credentials_with_default_gdu
+    custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
 
     recorded = ENV.stub :[], nil do
       capture_grpc_channels do
         assert_raises Gapic::UniverseDomainMismatch do
-          Google::Cloud::Spanner::Admin::Database.database_admin project_id: "1234", credentials: tpc_creds
+          Google::Cloud::Spanner::Admin::Database.database_admin project_id: "1234", credentials: custom_creds
         end
       end
     end
@@ -61,7 +61,7 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
 
   def test_mismatched_gdu_credentials_with_env_universe_domain
     gdu_creds = build_sa_creds "googleapis.com", project_id: "1234"
-    env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? TPC_DOMAIN : nil }
+    env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? CUSTOM_UNIVERSE_DOMAIN : nil }
 
     recorded = ENV.stub :[], env_stub do
       capture_grpc_channels do
@@ -77,7 +77,7 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
   def test_mismatched_gdu_credentials_with_configured_universe_domain
     gdu_creds = build_sa_creds "googleapis.com", project_id: "1234"
     Google::Cloud::Spanner::Admin::Database.configure do |config|
-      config.universe_domain = TPC_DOMAIN
+      config.universe_domain = CUSTOM_UNIVERSE_DOMAIN
     end
 
     recorded = ENV.stub :[], nil do
@@ -97,7 +97,7 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
       config.universe_domain = "googleapis.com"
     end
     Google::Cloud::Spanner::Admin::Database.configure do |config|
-      config.universe_domain = TPC_DOMAIN
+      config.universe_domain = CUSTOM_UNIVERSE_DOMAIN
     end
 
     recorded = ENV.stub :[], nil do
@@ -118,7 +118,7 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
       capture_grpc_channels do
         assert_raises Gapic::UniverseDomainMismatch do
           Google::Cloud::Spanner::Admin::Database.database_admin(
-            project_id: "1234", credentials: gdu_creds, universe_domain: TPC_DOMAIN
+            project_id: "1234", credentials: gdu_creds, universe_domain: CUSTOM_UNIVERSE_DOMAIN
           )
         end
       end
@@ -127,14 +127,14 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
     assert_empty recorded
   end
 
-  def test_mismatched_tpc_credentials_with_explicit_endpoint
-    tpc_creds = build_sa_creds TPC_DOMAIN, project_id: "1234"
+  def test_mismatched_custom_universe_credentials_with_explicit_endpoint
+    custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
 
     recorded = ENV.stub :[], nil do
       capture_grpc_channels do
         assert_raises Gapic::UniverseDomainMismatch do
           Google::Cloud::Spanner::Admin::Database.database_admin(
-            project_id: "1234", credentials: tpc_creds, endpoint: "custom.#{TPC_DOMAIN}:443"
+            project_id: "1234", credentials: custom_creds, endpoint: "custom.#{CUSTOM_UNIVERSE_DOMAIN}:443"
           )
         end
       end
@@ -143,31 +143,31 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
     assert_empty recorded
   end
 
-  def test_matching_tpc_credentials_default_endpoint
-    tpc_creds = build_sa_creds TPC_DOMAIN, project_id: "1234"
+  def test_matching_custom_universe_credentials_default_endpoint
+    custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
 
     recorded = ENV.stub :[], nil do
       capture_grpc_channels do
         client = Google::Cloud::Spanner::Admin::Database.database_admin(
-          project_id: "1234", credentials: tpc_creds, universe_domain: TPC_DOMAIN
+          project_id: "1234", credentials: custom_creds, universe_domain: CUSTOM_UNIVERSE_DOMAIN
         )
-        assert_equal TPC_DOMAIN, client.universe_domain
+        assert_equal CUSTOM_UNIVERSE_DOMAIN, client.universe_domain
       end
     end
 
-    assert_grpc_channels recorded, count: 2, host: "spanner.#{TPC_DOMAIN}"
+    assert_grpc_channels recorded, count: 2, host: "spanner.#{CUSTOM_UNIVERSE_DOMAIN}"
   end
 
-  def test_matching_tpc_credentials_custom_endpoint
-    tpc_creds = build_sa_creds TPC_DOMAIN, project_id: "1234"
-    custom_endpoint = "custom.#{TPC_DOMAIN}:443"
+  def test_matching_custom_universe_credentials_custom_endpoint
+    custom_creds = build_sa_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
+    custom_endpoint = "custom.#{CUSTOM_UNIVERSE_DOMAIN}:443"
 
     recorded = ENV.stub :[], nil do
       capture_grpc_channels do
         client = Google::Cloud::Spanner::Admin::Database.database_admin(
-          project_id: "1234", credentials: tpc_creds, universe_domain: TPC_DOMAIN, endpoint: custom_endpoint
+          project_id: "1234", credentials: custom_creds, universe_domain: CUSTOM_UNIVERSE_DOMAIN, endpoint: custom_endpoint
         )
-        assert_equal TPC_DOMAIN, client.universe_domain
+        assert_equal CUSTOM_UNIVERSE_DOMAIN, client.universe_domain
         assert_equal custom_endpoint, client.configure.endpoint
       end
     end
@@ -198,17 +198,17 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
     recorded = ENV.stub :[], nil do
       capture_grpc_channels do
         client = Google::Cloud::Spanner::Admin::Database.database_admin(
-          project_id: "1234", credentials: gce_creds, universe_domain: TPC_DOMAIN
+          project_id: "1234", credentials: gce_creds, universe_domain: CUSTOM_UNIVERSE_DOMAIN
         )
-        assert_equal TPC_DOMAIN, client.universe_domain
+        assert_equal CUSTOM_UNIVERSE_DOMAIN, client.universe_domain
       end
     end
 
-    assert_grpc_channels recorded, count: 2, host: "spanner.#{TPC_DOMAIN}"
+    assert_grpc_channels recorded, count: 2, host: "spanner.#{CUSTOM_UNIVERSE_DOMAIN}"
   end
 
   def test_external_account_credentials_matching_and_mismatched
-    ext_creds = build_external_account_creds TPC_DOMAIN, project_id: "1234"
+    ext_creds = build_external_account_creds CUSTOM_UNIVERSE_DOMAIN, project_id: "1234"
 
     recorded = ENV.stub :[], nil do
       capture_grpc_channels do |calls|
@@ -218,13 +218,13 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
         assert_empty calls
 
         client = Google::Cloud::Spanner::Admin::Database.database_admin(
-          project_id: "1234", credentials: ext_creds, universe_domain: TPC_DOMAIN
+          project_id: "1234", credentials: ext_creds, universe_domain: CUSTOM_UNIVERSE_DOMAIN
         )
-        assert_equal TPC_DOMAIN, client.universe_domain
+        assert_equal CUSTOM_UNIVERSE_DOMAIN, client.universe_domain
       end
     end
 
-    assert_grpc_channels recorded, count: 2, host: "spanner.#{TPC_DOMAIN}"
+    assert_grpc_channels recorded, count: 2, host: "spanner.#{CUSTOM_UNIVERSE_DOMAIN}"
   end
 
   def test_emulator_with_env_universe_domain
@@ -232,7 +232,7 @@ class Google::Cloud::Spanner::ClientConstructionMinitest < Minitest::Test
     env_stub = lambda do |name|
       case name
       when "SPANNER_EMULATOR_HOST" then emulator_host
-      when "GOOGLE_CLOUD_UNIVERSE_DOMAIN" then TPC_DOMAIN
+      when "GOOGLE_CLOUD_UNIVERSE_DOMAIN" then CUSTOM_UNIVERSE_DOMAIN
       end
     end
 
