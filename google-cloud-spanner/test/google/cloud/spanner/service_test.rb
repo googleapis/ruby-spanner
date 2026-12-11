@@ -13,6 +13,8 @@
 # limitations under the License.
 
 require "helper"
+require "google/cloud/spanner/admin/database"
+require "google/cloud/spanner/admin/instance"
 
 describe Google::Cloud::Spanner::Service, :mock_spanner  do
   let(:instance_id) { "my-instance-id" }
@@ -167,6 +169,240 @@ describe Google::Cloud::Spanner::Service, :mock_spanner  do
       result = basic_service.create_pdml session_id, exclude_txn_from_change_streams: true
       mocked_service.verify
       assert_equal expected_result, result
+    end
+  end
+
+  describe "universe_domain parity" do
+    include SpannerUniverseDomainTestHelpers
+
+    let(:custom_domain) { SpannerUniverseDomainTestHelpers::CUSTOM_UNIVERSE_DOMAIN }
+    let(:client_channels) { { service: 1, instances: 2, databases: 2 } }
+
+    before do
+      reset_spanner_configs!
+    end
+
+    after do
+      reset_spanner_configs!
+    end
+
+    it "raises Gapic::UniverseDomainMismatch for custom universe credentials with default GDU client and creates zero channels" do
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+
+      recorded = ENV.stub :[], nil do
+        capture_grpc_channels do
+          service = Google::Cloud::Spanner::Service.new "test_project", custom_creds
+          client_channels.each_key do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              service.public_send client_method
+            end
+          end
+        end
+      end
+
+      assert_empty recorded
+    end
+
+    it "raises Gapic::UniverseDomainMismatch for GDU credentials with explicit universe_domain and creates zero channels" do
+      gdu_creds = build_sa_creds "googleapis.com", project_id: "test_project"
+
+      recorded = ENV.stub :[], nil do
+        capture_grpc_channels do
+          service = Google::Cloud::Spanner::Service.new "test_project", gdu_creds, universe_domain: custom_domain
+          client_channels.each_key do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              service.public_send client_method
+            end
+          end
+        end
+      end
+
+      assert_empty recorded
+    end
+
+    it "raises Gapic::UniverseDomainMismatch for GDU credentials with ENV GOOGLE_CLOUD_UNIVERSE_DOMAIN and creates zero channels" do
+      gdu_creds = build_sa_creds "googleapis.com", project_id: "test_project"
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? custom_domain : nil }
+
+      recorded = ENV.stub :[], env_stub do
+        capture_grpc_channels do
+          service = Google::Cloud::Spanner::Service.new "test_project", gdu_creds
+          client_channels.each_key do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              service.public_send client_method
+            end
+          end
+        end
+      end
+
+      assert_empty recorded
+    end
+
+    it "raises Gapic::UniverseDomainMismatch for custom universe credentials with custom host override and no matching universe_domain" do
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+
+      recorded = ENV.stub :[], nil do
+        capture_grpc_channels do
+          service = Google::Cloud::Spanner::Service.new "test_project", custom_creds, host: "custom.#{custom_domain}:443"
+          client_channels.each_key do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              service.public_send client_method
+            end
+          end
+        end
+      end
+
+      assert_empty recorded
+    end
+
+    it "raises Gapic::UniverseDomainMismatch when credentials are mutated to mismatched universe before lazy client creation" do
+      gdu_creds = build_sa_creds "googleapis.com", project_id: "test_project"
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+
+      recorded = ENV.stub :[], nil do
+        capture_grpc_channels do
+          service = Google::Cloud::Spanner::Service.new "test_project", gdu_creds
+          service.credentials = custom_creds
+          client_channels.each_key do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              service.public_send client_method
+            end
+          end
+        end
+      end
+
+      assert_empty recorded
+    end
+
+    it "succeeds for matching custom universe credentials with default template host" do
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+
+      ENV.stub :[], nil do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new "test_project", custom_creds, universe_domain: custom_domain
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            client = service.public_send client_method
+            assert_equal custom_domain, client.universe_domain
+            assert_grpc_channels recorded,
+                                 count: expected_count,
+                                 host: "spanner.#{custom_domain}",
+                                 check_user_agent: true
+          end
+        end
+      end
+    end
+
+    it "succeeds for matching credentials with ENV GOOGLE_CLOUD_UNIVERSE_DOMAIN" do
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? custom_domain : nil }
+
+      ENV.stub :[], env_stub do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new "test_project", custom_creds
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            client = service.public_send client_method
+            assert_equal custom_domain, client.universe_domain
+            assert_grpc_channels recorded, count: expected_count, host: "spanner.#{custom_domain}"
+          end
+        end
+      end
+    end
+
+    it "succeeds for matching custom universe credentials with custom host override" do
+      custom_creds = build_sa_creds custom_domain, project_id: "test_project"
+      custom_host = "custom.#{custom_domain}:443"
+
+      ENV.stub :[], nil do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new(
+            "test_project", custom_creds, host: custom_host, universe_domain: custom_domain
+          )
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            client = service.public_send client_method
+            assert_equal custom_domain, client.universe_domain
+            assert_grpc_channels recorded, count: expected_count, host: custom_host
+          end
+        end
+      end
+    end
+
+    it "succeeds for GCECredentials with disable_universe_domain_check without invoking MDS fetch_access_token!" do
+      gce_creds = build_gce_creds project_id: "test_project"
+      assert_equal true, gce_creds.disable_universe_domain_check
+
+      ENV.stub :[], nil do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new "test_project", gce_creds, universe_domain: custom_domain
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            client = service.public_send client_method
+            assert_equal custom_domain, client.universe_domain
+            assert_grpc_channels recorded, count: expected_count, host: "spanner.#{custom_domain}"
+          end
+        end
+      end
+    end
+
+    it "enforces parity for ExternalAccount credentials wrapped in Spanner::Credentials" do
+      ext_creds = build_external_account_creds custom_domain, project_id: "test_project"
+
+      ENV.stub :[], nil do
+        capture_grpc_channels do |recorded|
+          mismatched = Google::Cloud::Spanner::Service.new "test_project", ext_creds
+          client_channels.each_key do |client_method|
+            assert_raises Gapic::UniverseDomainMismatch do
+              mismatched.public_send client_method
+            end
+          end
+          assert_empty recorded
+
+          matched = Google::Cloud::Spanner::Service.new "test_project", ext_creds, universe_domain: custom_domain
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            client = matched.public_send client_method
+            assert_equal custom_domain, client.universe_domain
+            assert_grpc_channels recorded, count: expected_count, host: "spanner.#{custom_domain}"
+          end
+        end
+      end
+    end
+
+    it "succeeds for emulator :this_channel_is_insecure when GOOGLE_CLOUD_UNIVERSE_DOMAIN is set" do
+      emulator_host = "localhost:4567"
+      env_stub = ->(name) { name == "GOOGLE_CLOUD_UNIVERSE_DOMAIN" ? custom_domain : nil }
+
+      ENV.stub :[], env_stub do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new "test_project", :this_channel_is_insecure, host: emulator_host
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            service.public_send client_method
+            assert_grpc_channels recorded, count: expected_count, host: emulator_host, insecure: true
+          end
+        end
+      end
+    end
+
+    it "preserves service.host when parent configure.endpoint is set after initialization" do
+      gdu_creds = build_sa_creds "googleapis.com", project_id: "test_project"
+
+      ENV.stub :[], nil do
+        capture_grpc_channels do |recorded|
+          service = Google::Cloud::Spanner::Service.new "test_project", gdu_creds
+          Google::Cloud::Spanner.configure.endpoint = "other-spanner.example.com"
+          Google::Cloud::Spanner::Admin::Database.configure.endpoint = "other-db.example.com"
+          Google::Cloud::Spanner::Admin::Instance.configure.endpoint = "other-inst.example.com"
+
+          client_channels.each do |client_method, expected_count|
+            recorded.clear
+            service.public_send client_method
+            assert_grpc_channels recorded, count: expected_count, host: "spanner.googleapis.com"
+          end
+        end
+      end
     end
   end
 end

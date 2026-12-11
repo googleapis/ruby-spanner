@@ -63,10 +63,6 @@ module Google
           @project = project
           @credentials = credentials
           @quota_project = quota_project || (credentials.quota_project_id if credentials.respond_to? :quota_project_id)
-          # TODO: This logic is part of UniverseDomainConcerns in gapic-common
-          # but is being copied here because we need to determine the host up
-          # front in order to build a gRPC channel. We should refactor this
-          # somehow to allow this logic to live where it is supposed to.
           @universe_domain = universe_domain || ENV["GOOGLE_CLOUD_UNIVERSE_DOMAIN"] || "googleapis.com"
           @host = host ||
                   Google::Cloud::Spanner::V1::Spanner::Client::DEFAULT_ENDPOINT_TEMPLATE.sub(
@@ -79,29 +75,13 @@ module Google
           @enable_leader_aware_routing = enable_leader_aware_routing
         end
 
-        def channel
-          require "grpc"
-          GRPC::Core::Channel.new host, chan_args, chan_creds
-        end
-
-        def chan_args
-          { "grpc.service_config_disable_resolution" => 1 }
-        end
-
-        def chan_creds
-          return credentials if insecure?
-          require "grpc"
-          GRPC::Core::ChannelCredentials.new.compose \
-            GRPC::Core::CallCredentials.new credentials.client.updater_proc
-        end
-
         # `V1::Spanner::Client` or a mock.
         # @return [::Google::Cloud::Spanner::V1::Spanner::Client]
         def service
           return mocked_service if mocked_service
           @service ||=
             V1::Spanner::Client.new do |config|
-              config.credentials = channel
+              config.credentials = credentials
               config.quota_project = @quota_project
               config.timeout = timeout if timeout
               config.endpoint = host if host
@@ -118,7 +98,7 @@ module Google
           return mocked_instances if mocked_instances
           @instances ||=
             Admin::Instance::V1::InstanceAdmin::Client.new do |config|
-              config.credentials = channel
+              config.credentials = credentials
               config.quota_project = @quota_project
               config.timeout = timeout if timeout
               config.endpoint = host if host
@@ -135,7 +115,7 @@ module Google
           return mocked_databases if mocked_databases
           @databases ||=
             Admin::Database::V1::DatabaseAdmin::Client.new do |config|
-              config.credentials = channel
+              config.credentials = credentials
               config.quota_project = @quota_project
               config.timeout = timeout if timeout
               config.endpoint = host if host
@@ -147,10 +127,6 @@ module Google
             end
         end
         attr_accessor :mocked_databases
-
-        def insecure?
-          credentials == :this_channel_is_insecure
-        end
 
         def list_instances token: nil, max: nil, call_options: nil
           opts = default_options call_options: call_options

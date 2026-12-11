@@ -306,3 +306,98 @@ class MockPagedEnumerable
     response
   end
 end
+
+module SpannerUniverseDomainTestHelpers
+  CUSTOM_UNIVERSE_DOMAIN = "myuniverse.example".freeze
+
+  def self.ephemeral_rsa_pem
+    @ephemeral_rsa_pem ||= begin
+      require "openssl"
+      OpenSSL::PKey::RSA.generate(2048).to_pem
+    end
+  end
+
+  def reset_spanner_configs!
+    Google::Cloud.configure.reset!
+    if defined? Google::Cloud::Spanner::Admin::Database
+      Google::Cloud::Spanner::Admin::Database.instance_variable_set :@configure, nil
+      Google::Cloud::Spanner::Admin::Database::V1::DatabaseAdmin::Client.instance_variable_set :@configure, nil
+    end
+    if defined? Google::Cloud::Spanner::Admin::Instance
+      Google::Cloud::Spanner::Admin::Instance.instance_variable_set :@configure, nil
+      Google::Cloud::Spanner::Admin::Instance::V1::InstanceAdmin::Client.instance_variable_set :@configure, nil
+    end
+  end
+
+  def build_sa_creds universe_domain, project_id: "project-id", quota_project_id: nil
+    key_hash = {
+      "type" => "service_account",
+      "project_id" => project_id,
+      "private_key_id" => "key-id",
+      "private_key" => SpannerUniverseDomainTestHelpers.ephemeral_rsa_pem,
+      "client_email" => "sa@#{project_id}.iam.gserviceaccount.com",
+      "client_id" => "123456789",
+      "auth_uri" => "https://accounts.google.com/o/oauth2/auth",
+      "token_uri" => "https://oauth2.googleapis.com/token",
+      "universe_domain" => universe_domain
+    }
+    key_hash["quota_project_id"] = quota_project_id if quota_project_id
+    Google::Cloud::Spanner::Credentials.new key_hash
+  end
+
+  def build_gce_creds project_id: "project-id"
+    require "googleauth"
+    gce_raw = Google::Auth::GCECredentials.new
+    gce_raw.define_singleton_method :fetch_access_token! do |*_args|
+      raise "unexpected MDS fetch_access_token! call"
+    end
+    Google::Cloud::Spanner::Credentials.new gce_raw, project_id: project_id
+  end
+
+  def build_external_account_creds universe_domain, project_id: "project-id"
+    require "googleauth"
+    require "stringio"
+    ext_raw = Google::Auth::ExternalAccount::Credentials.make_creds(
+      json_key_io: StringIO.new(
+        {
+          "type" => "external_account",
+          "universe_domain" => universe_domain,
+          "audience" => "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/pr",
+          "subject_token_type" => "urn:ietf:params:oauth:token-type:jwt",
+          "token_url" => "https://sts.#{universe_domain}/v1/token",
+          "credential_source" => { "file" => "/tmp/nonexistent-subject-token" }
+        }.to_json
+      )
+    )
+    Google::Cloud::Spanner::Credentials.new ext_raw, project_id: project_id
+  end
+
+  def capture_grpc_channels
+    dummy_channel = GRPC::Core::Channel.new "localhost:4567", {}, :this_channel_is_insecure
+    recorded = []
+    channel_stub = lambda do |host, args, creds|
+      recorded << { host: host, args: args, creds: creds }
+      dummy_channel
+    end
+    GRPC::Core::Channel.stub :new, channel_stub do
+      yield recorded
+    end
+    recorded
+  ensure
+    dummy_channel&.close
+  end
+
+  def assert_grpc_channels recorded, count:, host:, insecure: false, check_user_agent: false
+    assert_equal count, recorded.size
+    recorded.each do |call|
+      assert_equal host, call[:host]
+      assert_equal 1, call[:args]["grpc.service_config_disable_resolution"]
+      assert_match(/\Agrpc-ruby\//, call[:args]["grpc.primary_user_agent"]) if check_user_agent
+      if insecure
+        assert_equal :this_channel_is_insecure, call[:creds]
+      else
+        assert_kind_of GRPC::Core::ChannelCredentials, call[:creds]
+      end
+    end
+  end
+end
