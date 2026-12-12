@@ -263,6 +263,62 @@ class MockSpanner < Minitest::Spec
     ensure
       binfile.unlink
   end
+
+  INVALID_DATABASE_IDS = {
+    "contains a backtick" => "db`name",
+    "contains a space" => "db name",
+    "contains uppercase" => "MyDatabase",
+    "is 1 character" => "a",
+    "is 31 characters" => "a#{'b' * 29}c",
+    "starts with a digit" => "1database",
+    "starts with a hyphen" => "-database",
+    "starts with an underscore" => "_database",
+    "ends with a hyphen" => "database-",
+    "ends with an underscore" => "database_",
+    "contains a newline" => "valid-db\n",
+    "is empty" => "",
+    "is nil" => nil
+  }.freeze
+
+  VALID_EDGE_DATABASE_IDS = {
+    "2 characters" => "ab",
+    "30 characters" => "a#{'b' * 28}c",
+    "an inner hyphen and underscore" => "my-db_01",
+    "a symbol" => :my_db
+  }.freeze
+
+  def assert_rejects_database_id service
+    mock = Minitest::Mock.new
+    service.mocked_databases = mock
+    err = assert_raises ArgumentError do
+      yield
+    end
+    _(err.message).must_include "[a-z][a-z0-9_-]*[a-z0-9]"
+    _(err.message).must_include "2 to 30"
+    mock.verify
+  end
+
+  def assert_accepts_database_id service, instance_id, database_id, job_grpc
+    create_res = Gapic::Operation.new(
+      job_grpc, Object.new,
+      result_type: Google::Cloud::Spanner::Admin::Database::V1::Database,
+      metadata_type: Google::Cloud::Spanner::Admin::Database::V1::CreateDatabaseMetadata
+    )
+    mock = Minitest::Mock.new
+    mock.expect :create_database, create_res, [{
+      parent: instance_path(instance_id),
+      create_statement: "CREATE DATABASE `#{database_id}`",
+      extra_statements: [],
+      encryption_config: nil
+    }, ::Gapic::CallOptions]
+    service.mocked_databases = mock
+
+    job = yield
+
+    mock.verify
+    _(job).must_be_kind_of Google::Cloud::Spanner::Database::Job
+    _(job).wont_be :done?
+  end
 end
 
 # This is used to raise errors in an enumerator

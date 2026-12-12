@@ -68,8 +68,6 @@ YARD::Doctest.configure do |doctest|
   # Skip private classes and methods
   doctest.skip "Google::Cloud::Spanner::Session"
   doctest.skip "Google::Cloud::Spanner::Client#fields"
-  doctest.skip "Google::Cloud::Spanner::Client#fields_for"
-  doctest.skip "Google::Cloud::Spanner::Transaction#fields_for"
 
   # Skip all aliases, since tests would be exact duplicates
   doctest.skip "Google::Cloud::Spanner::BatchSnapshot#query"

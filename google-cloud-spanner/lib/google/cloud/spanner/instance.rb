@@ -397,6 +397,9 @@ module Google
         # @return [Database::Job] The job representing the long-running,
         #   asynchronous processing of a database create operation.
         #
+        # @raise [ArgumentError] If `database_id` is not 2 to 30 characters
+        #   matching `[a-z][a-z0-9_-]*[a-z0-9]`.
+        #
         # @example
         #   require "google/cloud/spanner"
         #

@@ -2570,31 +2570,6 @@ module Google
         end
 
         ##
-        # @private
-        # Executes a query to retrieve the field names and types for a table.
-        #
-        # @param [String] table The name of the table in the database to
-        #   retrieve fields for.
-        #
-        # @return [Fields] The fields of the given table.
-        #
-        # @example
-        #   require "google/cloud/spanner"
-        #
-        #   spanner = Google::Cloud::Spanner.new
-        #
-        #   db = spanner.client "my-instance", "my-database"
-        #
-        #   users_types = db.fields_for "users"
-        #   db.insert "users", [{ id: 1, name: "Charlie", active: false },
-        #                       { id: 2, name: "Harvey",  active: true }],
-        #             types: users_types
-        #
-        def fields_for table
-          execute_query("SELECT * FROM #{table} WHERE 1 = 0").fields
-        end
-
-        ##
         # Creates a Spanner Range. This can be used in place of a Ruby Range
         # when needing to exclude the beginning value.
         #
