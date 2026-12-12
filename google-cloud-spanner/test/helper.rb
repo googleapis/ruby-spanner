@@ -319,53 +319,6 @@ class MockSpanner < Minitest::Spec
     _(job).must_be_kind_of Google::Cloud::Spanner::Database::Job
     _(job).wont_be :done?
   end
-
-  INVALID_TABLE_NAMES = {
-    "contains a space" => "users extra",
-    "contains a line comment" => "users--comment",
-    "contains a block comment" => "users/*comment*/",
-    "contains a semicolon" => "users;select_other",
-    "contains parentheses" => "users()",
-    "has an unclosed backtick" => "`users",
-    "has an unopened backtick" => "users`",
-    "has an unclosed double quote" => "\"users",
-    "has an unopened double quote" => "users\"",
-    "has mixed quotes in one segment" => "`users\"",
-    "has mixed quotes across segments" => "`myschema`.\"users\"",
-    "has single quotes" => "'users'",
-    "has empty backticks" => "``",
-    "has empty double quotes" => "\"\"",
-    "contains a backslash" => "users\\name",
-    "contains a newline" => "users\n",
-    "starts with a dot" => ".users",
-    "ends with a dot" => "users.",
-    "contains an empty segment" => "myschema..users",
-    "starts with a digit" => "1users",
-    "is empty" => "",
-    "is nil" => nil
-  }.freeze
-
-  VALID_TABLE_NAMES = {
-    "an unquoted string" => "users",
-    "a symbol" => :users,
-    "a dot-separated path" => "myschema.users",
-    "a backtick-quoted name" => "`Order`",
-    "a double-quoted name" => "\"Users\"",
-    "a backtick-quoted path" => "`myschema`.`Order`",
-    "a double-quoted path" => "\"myschema\".\"Users\"",
-    "a mixed unquoted and backtick-quoted path" => "myschema.`Order`",
-    "a mixed unquoted and double-quoted path" => "myschema.\"Users\""
-  }.freeze
-
-  def assert_rejects_table_name service
-    mock = Minitest::Mock.new
-    service.mocked_service = mock
-    err = assert_raises ArgumentError do
-      yield
-    end
-    _(err.message).must_include "table"
-    mock.verify
-  end
 end
 
 # This is used to raise errors in an enumerator

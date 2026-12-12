@@ -60,28 +60,6 @@ describe Google::Cloud::Spanner::Transaction, :fields_for, :mock_spanner do
     assert_fields fields
   end
 
-  MockSpanner::VALID_TABLE_NAMES.each do |desc, valid_table|
-    it "gets a table's fields for #{desc}" do
-      mock = Minitest::Mock.new
-      session.service.mocked_service = mock
-      expect_execute_streaming_sql results_enum, session_grpc.name, "SELECT * FROM #{valid_table} WHERE 1 = 0", transaction: tx_selector, seqno: 1, options: default_options
-
-      fields = transaction.fields_for valid_table
-
-      mock.verify
-
-      assert_fields fields
-    end
-  end
-
-  MockSpanner::INVALID_TABLE_NAMES.each do |desc, bad_table|
-    it "raises ArgumentError when table #{desc}" do
-      assert_rejects_table_name session.service do
-        transaction.fields_for bad_table
-      end
-    end
-  end
-
   def assert_fields fields
     _(fields).wont_be :nil?
     _(fields).must_be_kind_of Google::Cloud::Spanner::Fields

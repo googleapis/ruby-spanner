@@ -23,7 +23,6 @@ require "google/cloud/spanner/snapshot"
 require "google/cloud/spanner/range"
 require "google/cloud/spanner/column_value"
 require "google/cloud/spanner/convert"
-require "google/cloud/spanner/identifiers"
 require "google/cloud/spanner/commit_response"
 require "google/cloud/spanner/lar_headers"
 require "google/cloud/spanner/batch_write_results"
@@ -2579,9 +2578,6 @@ module Google
         #
         # @return [Fields] The fields of the given table.
         #
-        # @raise [ArgumentError] If `table` is not a valid table name or
-        #   dot-separated table path.
-        #
         # @example
         #   require "google/cloud/spanner"
         #
@@ -2595,8 +2591,7 @@ module Google
         #             types: users_types
         #
         def fields_for table
-          table_name = Identifiers.validate_table_name table
-          execute_query("SELECT * FROM #{table_name} WHERE 1 = 0").fields
+          execute_query("SELECT * FROM #{table} WHERE 1 = 0").fields
         end
 
         ##
