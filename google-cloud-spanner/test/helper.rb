@@ -276,6 +276,7 @@ class MockSpanner < Minitest::Spec
     "ends with a hyphen" => "database-",
     "ends with an underscore" => "database_",
     "contains a newline" => "valid-db\n",
+    "has a valid ID after a newline" => "x`\nab",
     "is empty" => "",
     "is nil" => nil
   }.freeze
