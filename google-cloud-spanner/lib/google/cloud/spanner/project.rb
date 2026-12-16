@@ -449,6 +449,9 @@ module Google
         # @return [Database::Job] The job representing the long-running,
         #   asynchronous processing of a database create operation.
         #
+        # @raise [ArgumentError] If `database_id` is not 2 to 30 characters
+        #   matching `[a-z][a-z0-9_-]*[a-z0-9]`.
+        #
         # @deprecated Use {Google::Cloud::Spanner::Admin::Database.database_admin}.create_database instead.
         #
         # @example

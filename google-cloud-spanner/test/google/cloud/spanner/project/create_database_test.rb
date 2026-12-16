@@ -97,4 +97,20 @@ describe Google::Cloud::Spanner::Project, :create_database, :mock_spanner do
     _(job).must_be_kind_of Google::Cloud::Spanner::Database::Job
     _(job).wont_be :done?
   end
+
+  MockSpanner::INVALID_DATABASE_IDS.each do |desc, bad_id|
+    it "raises ArgumentError when database_id #{desc}" do
+      assert_rejects_database_id spanner.service do
+        spanner.create_database instance_id, bad_id
+      end
+    end
+  end
+
+  MockSpanner::VALID_EDGE_DATABASE_IDS.each do |desc, valid_id|
+    it "creates a database when database_id has #{desc}" do
+      assert_accepts_database_id spanner.service, instance_id, valid_id, job_grpc do
+        spanner.create_database instance_id, valid_id
+      end
+    end
+  end
 end

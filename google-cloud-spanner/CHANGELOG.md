@@ -1,5 +1,11 @@
 # Release History
 
+### 2.37.6 (2026-12-16)
+
+#### Bug Fixes
+
+* validate database_id format in create_database ([#300](https://github.com/googleapis/ruby-spanner/issues/300)) 
+
 ### 2.37.5 (2026-12-11)
 
 #### Bug Fixes
