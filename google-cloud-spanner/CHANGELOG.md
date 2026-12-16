@@ -1,5 +1,11 @@
 # Release History
 
+### 2.37.5 (2026-12-11)
+
+#### Bug Fixes
+
+* pass credentials directly to GAPIC clients for universe_domain parity ([#298](https://github.com/googleapis/ruby-spanner/issues/298)) 
+
 ### 2.37.4 (2026-12-08)
 
 #### Bug Fixes

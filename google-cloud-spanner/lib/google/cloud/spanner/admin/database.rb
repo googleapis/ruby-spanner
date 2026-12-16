@@ -98,16 +98,8 @@ module Google
             scope ||= configure.scope
             timeout ||= configure.timeout
             emulator_host ||= configure.emulator_host
-            # TODO: This logic is part of UniverseDomainConcerns in gapic-common
-            # but is being copied here because we need to determine the host up
-            # front in order to build a gRPC channel. We should refactor this
-            # somehow to allow this logic to live where it is supposed to.
-            universe_domain ||= configure.universe_domain || ENV["GOOGLE_CLOUD_UNIVERSE_DOMAIN"] || "googleapis.com"
+            universe_domain ||= configure.universe_domain
             endpoint ||= emulator_host || configure.endpoint
-            endpoint ||=
-              Google::Cloud::Spanner::Admin::Database::V1::DatabaseAdmin::Client::DEFAULT_ENDPOINT_TEMPLATE.sub(
-                Gapic::UniverseDomainConcerns::ENDPOINT_SUBSTITUTION, universe_domain
-              )
             credentials ||= keyfile
             lib_name ||= configure.lib_name
             lib_version ||= configure.lib_version
@@ -128,14 +120,15 @@ module Google
             project_id = project_id.to_s # Always cast to a string
             raise ArgumentError, "project_id is missing" if project_id.empty?
 
-            configure.quota_project ||= credentials.quota_project_id if credentials.respond_to? :quota_project_id
+            quota_project = configure.quota_project
+            quota_project ||= credentials.quota_project_id if credentials.respond_to? :quota_project_id
 
             Admin::Database::V1::DatabaseAdmin::Client.new do |config|
-              config.universe_domain = universe_domain
-              config.credentials = channel endpoint, credentials
-              config.quota_project = configure.quota_project
+              config.universe_domain = universe_domain if universe_domain
+              config.credentials = credentials
+              config.quota_project = quota_project
               config.timeout = timeout if timeout
-              config.endpoint = endpoint
+              config.endpoint = endpoint if endpoint
               config.lib_name = lib_name_with_prefix lib_name, lib_version
               config.lib_version = Google::Cloud::Spanner::VERSION
               config.metadata = { "google-cloud-resource-prefix" => "projects/#{project_id}" }
@@ -212,28 +205,6 @@ module Google
             Google::Cloud.configure.spanner.credentials ||
               Google::Cloud.configure.credentials ||
               Spanner::Credentials.default(scope: scope)
-          end
-
-          ##
-          # @private gRPC channel.
-          def self.channel host, credentials
-            require "grpc"
-            GRPC::Core::Channel.new host, chan_args, chan_creds(credentials)
-          end
-
-          ##
-          # @private gRPC channel args.
-          def self.chan_args
-            { "grpc.service_config_disable_resolution" => 1 }
-          end
-
-          ##
-          # @private gRPC channel credentials
-          def self.chan_creds credentials
-            return credentials if credentials == :this_channel_is_insecure
-            require "grpc"
-            GRPC::Core::ChannelCredentials.new.compose \
-              GRPC::Core::CallCredentials.new credentials.client.updater_proc
           end
 
           ##
