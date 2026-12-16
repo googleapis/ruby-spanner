@@ -1147,33 +1147,6 @@ module Google
         end
 
         ##
-        # @private
-        # Returns the field names and types for a table.
-        #
-        # @param [String] table The name of the table in the database to
-        #   retrieve types for
-        #
-        # @return [Hash, Array] The types of the returned data. The default is a
-        #   Hash. Is a nested Array of Arrays when `pairs` is specified.
-        #
-        # @example
-        #   require "google/cloud/spanner"
-        #
-        #   spanner = Google::Cloud::Spanner.new
-        #   db = spanner.client "my-instance", "my-database"
-        #
-        #   db.transaction do |tx|
-        #     users_types = tx.fields_for "users"
-        #     tx.insert "users", [{ id: 1, name: "Charlie", active: false },
-        #                         { id: 2, name: "Harvey",  active: true }],
-        #               types: users_types
-        #   end
-        #
-        def fields_for table
-          execute_query("SELECT * FROM #{table} WHERE 1 = 0").fields
-        end
-
-        ##
         # Creates a configuration object ({Fields}) that may be provided to
         # queries or used to create STRUCT objects. (The STRUCT will be
         # represented by the {Data} class.) See {Client#execute} and/or
