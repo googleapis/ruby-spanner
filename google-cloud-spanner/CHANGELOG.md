@@ -1,5 +1,11 @@
 # Release History
 
+### 2.37.7 (2026-12-17)
+
+#### Bug Fixes
+
+* remove unused fields_for helper ([#302](https://github.com/googleapis/ruby-spanner/issues/302)) 
+
 ### 2.37.6 (2026-12-16)
 
 #### Bug Fixes
